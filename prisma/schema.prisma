@@ -1,0 +1,213 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  role      UserRole @default(VIEWER)
+  tier      UserTier @default(FREE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Capper specific fields
+  handle    String?  @unique
+  bio       String?
+  isActive  Boolean  @default(true)
+
+  // Relations
+  capperNotes CapperNote[]
+  subscriptions Subscription[]
+
+  @@map("users")
+}
+
+model Game {
+  id          String   @id @default(cuid())
+  sport       Sport
+  externalId  String   // SportsData.io game ID
+  date        DateTime
+  homeTeam    String
+  awayTeam    String
+  homeScore   Int?
+  awayScore   Int?
+  status      GameStatus @default(SCHEDULED)
+  venue       String?
+  weather     Json?     // Weather conditions
+  environment Json?     // Pace, implied totals, etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  edges       Edge[]
+  exploits    Exploit[]
+
+  @@unique([sport, externalId])
+  @@map("games")
+}
+
+model Player {
+  id         String @id @default(cuid())
+  sport      Sport
+  externalId String // SportsData.io player ID
+  name       String
+  team       String
+  position   String?
+  isActive   Boolean @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  // Relations
+  edges      Edge[]
+
+  @@unique([sport, externalId])
+  @@map("players")
+}
+
+model Edge {
+  id           String   @id @default(cuid())
+  sport        Sport
+  gameId       String
+  playerId     String
+  opponentUnit String?  // MLB: pitcher, NFL: defense position, NBA: team
+  edgeScore    Float
+  components   Json     // Breakdown of edge calculation
+  bestProp     String?  // Recommended prop type
+  confidence   Float?   // Confidence level 0-1
+  note         String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  game         Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  player       Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, playerId])
+  @@map("edges")
+}
+
+model Exploit {
+  id            String   @id @default(cuid())
+  sport         Sport
+  gameId        String
+  unit          String   // MLB: pitcher name, NFL: defense, NBA: team
+  exploitScore  Float
+  components    Json     // Breakdown of exploitability
+  weaknesses    Json     // Specific weaknesses
+  targetPlayers Json     // Recommended players to target (JSON array)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  game          Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, unit])
+  @@map("exploits")
+}
+
+model CapperNote {
+  id        String   @id @default(cuid())
+  userId    String
+  gameId    String?
+  playerId  String?
+  content   String
+  isPinned  Boolean  @default(false)
+  isPublic  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("capper_notes")
+}
+
+model Subscription {
+  id        String   @id @default(cuid())
+  userId    String
+  tier      UserTier
+  status    SubscriptionStatus @default(ACTIVE)
+  startDate DateTime @default(now())
+  endDate   DateTime?
+  stripeId  String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("subscriptions")
+}
+
+model DataRefresh {
+  id        String   @id @default(cuid())
+  sport     Sport
+  type      RefreshType
+  status    RefreshStatus @default(PENDING)
+  startedAt DateTime @default(now())
+  endedAt   DateTime?
+  error     String?
+  metadata  Json?
+
+  @@map("data_refreshes")
+}
+
+// Enums
+enum Sport {
+  MLB
+  NFL
+  NBA
+}
+
+enum UserRole {
+  VIEWER
+  SUBSCRIBER
+  CAPPER
+  ADMIN
+}
+
+enum UserTier {
+  FREE
+  STANDARD
+  VIP
+}
+
+enum GameStatus {
+  SCHEDULED
+  LIVE
+  FINAL
+  POSTPONED
+  CANCELLED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELLED
+  EXPIRED
+  PAST_DUE
+}
+
+enum RefreshType {
+  SCHEDULES
+  LINEUPS
+  STATS
+  WEATHER
+  ODDS
+  FULL
+}
+
+enum RefreshStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}

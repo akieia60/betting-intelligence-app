@@ -1,0 +1,15 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": ".next",
+  "installCommand": "npm install",
+  "functions": {
+    "src/app/api/**/*.ts": {
+      "maxDuration": 30
+    }
+  },
+  "env": {
+    "SPORTSDATA_API_KEY": "@sportsdata_api_key",
+    "SPORTSDATA_BASE_URL": "https://api.sportsdata.io",
+    "DATABASE_URL": "@database_url"
+  }
+}
